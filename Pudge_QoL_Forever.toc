@@ -16,3 +16,4 @@ Questing\QuestGreeting.lua
 Vendoring\Vendoring.lua
 Tooltips\Tooltips.lua
 Vendoring\JunkTint.lua
+Fishing\Fishing.lua

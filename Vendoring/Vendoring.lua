@@ -8,6 +8,9 @@ ns.RegisterFeature("junkAltClick", "Alt-click a bag item to mark or unmark it as
 local PREFIX = "|cffff8000Pudge QoL:|r "
 local SELL_DELAY = 0.15   -- seconds between sales, so the server keeps up
 
+-- Highest bag index to scan: backpack (0), the regular bags, then the reagent bag
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0))
+
 -- Compatibility wrappers (C_Container on current clients, globals on older ones)
 local GetSlots     = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local GetItemIDAt  = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
@@ -82,7 +85,7 @@ end
 local function SellJunk()
     local junk = JunkList()
     local queue = {}
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for bag = 0, LAST_BAG do
         for slot = 1, GetSlots(bag) do
             local id = GetItemIDAt(bag, slot)
             if id and junk[id] then

@@ -44,10 +44,15 @@ local function HandleGreeting()
         end
     end
 
-    if ns.IsEnabled("questAccept") and GetNumAvailableQuests() > 0 then
-        steps = steps + 1
-        SelectAvailableQuest(1)
-        return true
+    if ns.IsEnabled("questAccept") then
+        for i = 1, GetNumAvailableQuests() do
+            local isTrivial, _, _, _, questID = GetAvailableQuestInfo(i)
+            if not ns.SkipTrivialQuest(questID, isTrivial) then
+                steps = steps + 1
+                SelectAvailableQuest(i)
+                return true
+            end
+        end
     end
 
     return false
@@ -70,11 +75,12 @@ local function HandleGossip()
     end
 
     if ns.IsEnabled("questAccept") and gossip.GetAvailableQuests then
-        local available = gossip.GetAvailableQuests() or {}
-        if available[1] then
-            steps = steps + 1
-            gossip.SelectAvailableQuest(available[1].questID)
-            return true
+        for _, q in ipairs(gossip.GetAvailableQuests() or {}) do
+            if not ns.SkipTrivialQuest(q.questID, q.isTrivial) then
+                steps = steps + 1
+                gossip.SelectAvailableQuest(q.questID)
+                return true
+            end
         end
     end
 

@@ -39,7 +39,10 @@ local function ForEachBagButton(fn)
     for _, frame in ipairs(GetBagFrames()) do
         if frame.EnumerateValidItems then
             -- The iterator yields (index, button) on some clients and only the button on others
-            for first, second in frame:EnumerateValidItems() do fn(second or first) end
+            for first, second in frame:EnumerateValidItems() do
+                local button = second or first
+                if type(button) ~= "number" and button then fn(button) end   -- skip index values
+            end
         else
             for _, child in ipairs({ frame:GetChildren() }) do
                 if child.GetBagID and child.GetID then fn(child) end

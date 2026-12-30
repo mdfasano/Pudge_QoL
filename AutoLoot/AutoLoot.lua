@@ -20,7 +20,7 @@ helpText:SetText([[
 Loot filter: leave certain items on corpses.
 
 Add an item: type /pqolfilter add, then shift-click the item in the loot window or your bags.
-Add from the delete dialog: when you delete an item, click "Add to loot filter". The dialog stays open, so you can still confirm or cancel the delete.
+Add or remove from the delete dialog: when you delete an item, click "Add/remove from filter" to add it to the filter, or remove it if it is already there. The dialog stays open, so you can still confirm or cancel the delete.
 Remove an item: /pqolfilter remove, then shift-click the item.
 See the list: /pqolfilter list
 
@@ -28,6 +28,9 @@ The filter only applies while "Use the loot filter" is checked. Your list is kep
 
 |cffff8000Warning:|r the game's own auto loot can interfere with this addon and cause odd behavior. For best results, turn the game's auto loot off and set its auto loot key to NONE.
 ]])
+
+-- Highest bag index to scan: backpack (0), the regular bags, then the reagent bag (same as Vendoring)
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0))
 
 -- Returns the numeric item ID from an item link, or nil
 local function ItemIDFromLink(link)
@@ -94,7 +97,7 @@ end
 local function FindFilteredStacks(api)
     local filter = GetFilter()
     local matches = {}
-    for bag = 0, 4 do   -- backpack plus the four bag slots
+    for bag = 0, LAST_BAG do   -- backpack, bag slots and the reagent bag
         for slot = 1, api.slots(bag) do
             local itemID = api.id(bag, slot)
             if itemID and filter[itemID] then
@@ -177,6 +180,7 @@ SlashCmdList["PQOLFILTER"] = function(msg)
             filter[itemID] = nil
             print("|cffff8000Pudge QoL:|r " .. label .. " removed from the loot filter.")
         end
+        if PudgeQoL_RefreshJunkTint then PudgeQoL_RefreshJunkTint() end
     elseif cmd == "deletebagitems" then
         DeleteOneFilteredStack()
     elseif cmd == "list" then
@@ -196,7 +200,7 @@ SlashCmdList["PQOLFILTER"] = function(msg)
     end
 end
 
--- Delete confirmation dialog: adds an "Add to loot filter" button.
+-- Delete confirmation dialog: adds an "Add/remove from filter" button.
 -- The button keeps the dialog open so the delete can still be confirmed or cancelled.
 local DELETE_POPUPS = { "DELETE_ITEM", "DELETE_GOOD_ITEM" }
 local lastDeleteText
@@ -212,7 +216,7 @@ local function ItemIDFromBagName(name)
     local GetLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
     local GetID = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
     if not (GetSlots and GetLink and GetID) then return nil end
-    for bag = 0, 4 do   -- backpack plus the four bag slots
+    for bag = 0, LAST_BAG do   -- backpack, bag slots and the reagent bag
         for slot = 1, GetSlots(bag) do
             local link = GetLink(bag, slot)
             -- Links look like "...|h[Item Name]|h..."; the name is inside the brackets
@@ -236,7 +240,7 @@ end)
 for _, which in ipairs(DELETE_POPUPS) do
     local info = StaticPopupDialogs[which]
     if info then
-        info.button3 = "Add to loot filter"
+        info.button3 = "Add/remove from filter"
         info.noCloseOnAlt = true
         info.OnAlt = function()
             local text = lastDeleteText
@@ -246,8 +250,16 @@ for _, which in ipairs(DELETE_POPUPS) do
                 print("|cffff8000Pudge QoL:|r couldn't find that item in your bags, so it wasn't added to the loot filter.")
                 return
             end
-            GetFilter()[itemID] = name or ("item " .. itemID)
-            print("|cffff8000Pudge QoL:|r " .. (name or ("item " .. itemID)) .. " added to the loot filter.")
+            local filter = GetFilter()
+            local label = name or ("item " .. itemID)
+            if filter[itemID] then
+                filter[itemID] = nil
+                print("|cffff8000Pudge QoL:|r " .. label .. " removed from the loot filter.")
+            else
+                filter[itemID] = label
+                print("|cffff8000Pudge QoL:|r " .. label .. " added to the loot filter.")
+            end
+            if PudgeQoL_RefreshJunkTint then PudgeQoL_RefreshJunkTint() end
         end
     end
 end

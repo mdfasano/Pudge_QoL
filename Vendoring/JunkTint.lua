@@ -1,8 +1,10 @@
--- Greys out bag items that are on the junk list.
+-- Tints bag items on the junk list (grey) and the loot filter list (red).
+-- Filtered wins when an item is on both lists.
 local addonName, ns = ...
-ns.RegisterFeature("junkTint", "Grey out junk items in bags", "vendoring")
+ns.RegisterFeature("junkTint", "Tint junk (grey) and filtered (red) items in bags", "vendoring")
 
-local TINT_COLOR = { 0.35, 0.35, 0.35, 0.6 }   -- grey, semi-transparent
+local JUNK_COLOR   = { 0.35, 0.35, 0.35, 0.6 }   -- grey, semi-transparent
+local FILTER_COLOR = { 1.0, 0.2, 0.2, 0.45 }     -- red, semi-transparent
 
 local GetItemIDAt = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
 
@@ -11,12 +13,24 @@ local function IsJunk(itemID)
     return itemID ~= nil and junk ~= nil and junk[itemID] ~= nil
 end
 
+-- Loot filter: { [itemID] = true or item name }
+local function IsFiltered(itemID)
+    local filter = ns.char and ns.char.lootFilter
+    return itemID ~= nil and filter ~= nil and filter[itemID] ~= nil
+end
+
+-- Tint color for an item, or nil when it should not be tinted
+local function TintColorFor(itemID)
+    if IsFiltered(itemID) then return FILTER_COLOR end
+    if IsJunk(itemID) then return JUNK_COLOR end
+    return nil
+end
+
 -- One overlay texture per bag button, created on first use
 local function GetTint(button)
     if not button.pudgeJunkTint then
         local tex = button:CreateTexture(nil, "OVERLAY", nil, 7)
         tex:SetAllPoints(button)
-        tex:SetColorTexture(unpack(TINT_COLOR))
         tex:Hide()
         button.pudgeJunkTint = tex
     end
@@ -51,19 +65,24 @@ local function ForEachBagButton(fn)
     end
 end
 
--- Shows or hides the tint on every bag button. Called by Vendoring.lua and the triggers below.
+-- Shows, recolors or hides the tint on every bag button. Called by Vendoring.lua, AutoLoot.lua and the triggers below.
 function PudgeQoL_RefreshJunkTint()
     local enabled = ns.IsEnabled("junkTint")
     ForEachBagButton(function(button)
         local tint = GetTint(button)
-        local show = false
+        local color = nil
         if enabled and button.GetBagID and button.GetID then
             local bag, slot = button:GetBagID(), button:GetID()
             if bag ~= nil and slot ~= nil then
-                show = IsJunk(GetItemIDAt(bag, slot))
+                color = TintColorFor(GetItemIDAt(bag, slot))
             end
         end
-        tint:SetShown(show)
+        if color then
+            tint:SetColorTexture(unpack(color))
+            tint:Show()
+        else
+            tint:Hide()
+        end
     end)
 end
 

@@ -1,10 +1,10 @@
 # AutoLoot
 
-Takes every item from a corpse when the loot window opens. Holding the auto-loot modifier (Shift by default) loots by hand. Items on a per-character loot filter are left on the corpse.
+Takes every item from a corpse when the loot window opens. Holding Shift turns the addon off for that corpse, so you loot by hand. Items on a per-character loot filter are left on the corpse.
 
 ## Empty corpses
 
-If a corpse has nothing to take, the loot window closes on its own instead of staying open. This also applies when the auto-loot modifier is held. A corpse where every item is on the loot filter is different: the window stays open so you can still see the items left on it.
+When nothing on a corpse can be taken, the loot window closes on its own instead of staying open. That covers a corpse with no items and a corpse where every item is on the loot filter. Filtered items stay on the corpse. If a corpse has both filtered and unfiltered items, the unfiltered items are taken and the window then closes. Holding Shift skips all of this, so the window is left as the game opens it.
 
 ## Loot filter
 

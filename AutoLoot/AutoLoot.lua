@@ -1,5 +1,5 @@
 -- Auto loot: takes every item when the loot window opens.
--- Hold the auto-loot modifier key (default Shift) to loot manually.
+-- Hold Shift to skip the addon for that corpse and loot manually.
 -- Items on this character's loot filter are left on the corpse.
 --   /pqolfilter add <item link>     add an item (type the command, then shift-click the item)
 --   /pqolfilter remove <item link>  remove an item
@@ -24,6 +24,8 @@ Remove an item: /pqolfilter remove, then shift-click the item.
 See the list: /pqolfilter list
 
 The filter only applies while "Use the loot filter" is checked. Your list is kept either way.
+
+|cffff8000Warning:|r the game's own auto loot can interfere with this addon and cause odd behavior. For best results, turn the game's auto loot off and set its auto loot key to NONE.
 ]])
 
 -- Returns the numeric item ID from an item link, or nil
@@ -42,20 +44,33 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("LOOT_READY")
 frame:SetScript("OnEvent", function()
     if not ns.IsEnabled("autoLoot") then return end
-    -- Empty corpse: nothing is left to take, and the game does not close an
-    -- empty loot window by itself, so close it here.
-    if GetNumLootItems() == 0 then
+    -- Holding Shift skips the addon entirely, so the loot window is left
+    -- exactly as the game opens it.
+    if IsShiftKeyDown() then return end
+    local useFilter = ns.IsEnabled("autoLootFilter")
+    local filter = GetFilter()
+    -- Slots that will be taken. With the filter on, filtered items stay on the corpse.
+    local total = GetNumLootItems()
+    local takeable = {}
+    for slot = 1, total do
+        local itemID = ItemIDFromLink(GetLootSlotLink(slot))
+        if not (useFilter and itemID and filter[itemID]) then
+            table.insert(takeable, slot)
+        end
+    end
+    -- Nothing left to take (empty corpse, or only filtered items): the game does
+    -- not close the loot window by itself in that case, so close it here.
+    if #takeable == 0 then
         CloseLoot()
         return
     end
-    if IsModifiedClick("AUTOLOOTTOGGLE") then return end
-    local useFilter = ns.IsEnabled("autoLootFilter")
-    local filter = GetFilter()
-    for slot = GetNumLootItems(), 1, -1 do   -- reverse so slot indexes don't shift
-        local itemID = ItemIDFromLink(GetLootSlotLink(slot))
-        if not (useFilter and itemID and filter[itemID]) then
-            LootSlot(slot)
-        end
+    for i = #takeable, 1, -1 do   -- reverse so slot indexes don't shift
+        LootSlot(takeable[i])
+    end
+    -- Filtered items were left behind, and the game keeps the window open for them.
+    -- Nothing else will be taken, so close it now.
+    if #takeable < total then
+        CloseLoot()
     end
 end)
 

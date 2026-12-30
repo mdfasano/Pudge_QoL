@@ -1,6 +1,7 @@
 -- Auto loot: takes every item when the loot window opens.
 -- Hold Shift to skip the addon for that corpse and loot manually.
 -- Items on this character's loot filter are left on the corpse.
+-- /pqolfilter deletebagitems deletes the first filtered stack in your bags. It never runs on its own.
 --   /pqolfilter add <item link>     add an item (type the command, then shift-click the item)
 --   /pqolfilter remove <item link>  remove an item
 --   /pqolfilter list                show the filter
@@ -74,7 +75,84 @@ frame:SetScript("OnEvent", function()
     end
 end)
 
--- /pqolfilter add|remove <item link or item ID>, /pqolfilter list
+-- Bag API: C_Container when the client has it, otherwise the older globals.
+-- Returns nil if this client can't delete items from addon code.
+local function BagAPI()
+    local api = {
+        slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots,
+        id = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID,
+        link = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink,
+        pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem,
+    }
+    if api.slots and api.id and api.link and api.pickup and DeleteCursorItem and C_Timer and C_Timer.After then
+        return api
+    end
+    return nil
+end
+
+-- Every bag slot holding an item on the loot filter, in bag order
+local function FindFilteredStacks(api)
+    local filter = GetFilter()
+    local matches = {}
+    for bag = 0, 4 do   -- backpack plus the four bag slots
+        for slot = 1, api.slots(bag) do
+            local itemID = api.id(bag, slot)
+            if itemID and filter[itemID] then
+                local link = api.link(bag, slot)
+                local linkName = type(link) == "string" and link:match("%[(.-)%]") or nil
+                local label = type(filter[itemID]) == "string" and filter[itemID] or linkName or ("item " .. itemID)
+                table.insert(matches, { bag = bag, slot = slot, label = label })
+            end
+        end
+    end
+    return matches
+end
+
+-- Deletes the first filtered stack found in the bags, then stops.
+-- Only runs from /pqolfilter deletebagitems. Run the command again for the next stack.
+local function DeleteOneFilteredStack()
+    local api = BagAPI()
+    if not api then
+        print("|cffff8000Pudge QoL:|r this client can't delete items through the addon API.")
+        return
+    end
+    if next(GetFilter()) == nil then
+        print("|cffff8000Pudge QoL:|r the loot filter is empty, nothing to delete.")
+        return
+    end
+    if GetCursorInfo() then
+        print("|cffff8000Pudge QoL:|r something is already on your cursor. Stopped.")
+        return
+    end
+    local matches = FindFilteredStacks(api)
+    local m = matches[1]
+    if not m then
+        print("|cffff8000Pudge QoL:|r no filtered items in your bags.")
+        return
+    end
+    local remaining = #matches - 1
+    api.pickup(m.bag, m.slot)
+    if not GetCursorInfo() then
+        print("|cffff8000Pudge QoL:|r couldn't pick up " .. m.label .. ".")
+        return
+    end
+    DeleteCursorItem()
+    -- Check the cursor after a short wait, because the game can still be processing the delete
+    C_Timer.After(0.3, function()
+        if not GetCursorInfo() then
+            print("|cffff8000Pudge QoL:|r deleted " .. m.label .. ". " .. remaining .. " filtered stack(s) left. Run /pqolfilter deletebagitems again for the next one.")
+        else
+            ClearCursor()   -- return it to the bags
+            if StaticPopup_Visible and (StaticPopup_Visible("DELETE_GOOD_ITEM") or StaticPopup_Visible("DELETE_ITEM")) then
+                print("|cffff8000Pudge QoL:|r " .. m.label .. " needs confirmation from the game. Confirm or cancel the prompt yourself.")
+            else
+                print("|cffff8000Pudge QoL:|r the game didn't delete " .. m.label .. ". Returned it to your bags.")
+            end
+        end
+    end)
+end
+
+-- /pqolfilter add|remove <item link or item ID>, /pqolfilter list, /pqolfilter deletebagitems
 SLASH_PQOLFILTER1 = "/pqolfilter"
 SlashCmdList["PQOLFILTER"] = function(msg)
     if not ns.char then
@@ -99,6 +177,8 @@ SlashCmdList["PQOLFILTER"] = function(msg)
             filter[itemID] = nil
             print("|cffff8000Pudge QoL:|r " .. label .. " removed from the loot filter.")
         end
+    elseif cmd == "deletebagitems" then
+        DeleteOneFilteredStack()
     elseif cmd == "list" then
         local ids = {}
         for id in pairs(filter) do table.insert(ids, id) end
@@ -112,7 +192,7 @@ SlashCmdList["PQOLFILTER"] = function(msg)
             end
         end
     else
-        print("|cffff8000Pudge QoL:|r usage: /pqolfilter add|remove <item link>, or /pqolfilter list")
+        print("|cffff8000Pudge QoL:|r usage: /pqolfilter add|remove <item link>, /pqolfilter list, or /pqolfilter deletebagitems")
     end
 end
 
